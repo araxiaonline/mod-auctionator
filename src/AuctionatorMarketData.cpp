@@ -9,7 +9,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <ctime>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -526,8 +525,17 @@ AuctionatorMarketData::ScanResult AuctionatorMarketData::ScanAuctionHouse(uint32
 
     // One timestamp for the whole batch, and the database produces it: the readers age a scan
     // with TIMESTAMPDIFF against NOW(), so both sides have to use the database's own clock and
-    // time zone. It is also what makes the rows of this scan countable afterwards.
-    uint64 const scanEpoch = static_cast<uint64>(std::time(nullptr));
+    // time zone. Reading UNIX_TIMESTAMP() here (not std::time) keeps the writer on that same
+    // clock even when the worldserver host and MySQL disagree. It is also what makes the rows
+    // of this scan countable afterwards.
+    QueryResult clock = CharacterDatabase.Query("SELECT UNIX_TIMESTAMP()");
+    if (!clock)
+    {
+        logError("market scan failed: cannot read UNIX_TIMESTAMP() from the characters database.");
+        return result;
+    }
+
+    uint64 const scanEpoch = clock->Fetch()[0].Get<uint64>();
     std::string const scanDatetime = "FROM_UNIXTIME(" + std::to_string(scanEpoch) + ")";
 
     // How much there is to sample and how much of it belongs to the excluded owner. Reported by

@@ -73,7 +73,29 @@ bool AuctionatorSales::TableIsReady(std::string const& table, std::string const&
         return false;
     }
 
-    bool const ready = result->Fetch()[0].Get<uint64>() > 0;
+    bool ready = result->Fetch()[0].Get<uint64>() > 0;
+
+    // RecordSale inserts module_listing. A database that applied 2026_09_27_00 before that
+    // column existed in the CREATE (and never ran 01's ADD COLUMN) has the table but not the
+    // column; inserting into it fails on the database thread and the sale is lost.
+    if (ready && table == SaleTableName)
+    {
+        QueryResult column = CharacterDatabase.Query(
+            "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS "
+            "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{}' AND COLUMN_NAME = 'module_listing'",
+            table);
+
+        if (!column || column->Fetch()[0].Get<uint64>() == 0)
+        {
+            ready = false;
+            logError(table + " is missing the module_listing column, so sales are NOT recorded. "
+                "Apply " + updateFile + " and "
+                + RegistryUpdateFile + " to the characters database.");
+            cache[table] = ready;
+            return ready;
+        }
+    }
+
     cache[table] = ready;
 
     if (!ready)

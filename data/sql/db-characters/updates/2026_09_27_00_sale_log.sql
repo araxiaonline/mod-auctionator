@@ -14,9 +14,10 @@
 -- threshold. This table is that trace: the module writes one row per sold
 -- module-created listing, at every price level, from its "auction successful" hook.
 --
--- Player-to-player auctions are NOT recorded: only listings the module created
--- (`deposit = 0`, see the README economy section) or that are owned by the configured
--- Auctionator character.
+-- Player-to-player auctions are NOT recorded. A sale is written when the auction id is in
+-- mod_auctionator_auction (the module created it) or when the configured Auctionator
+-- character owns the listing. Do not use `deposit = 0` as a marker: with
+-- Rate.Auction.Deposit = 0 every player listing also has deposit 0.
 --
 -- Columns:
 --   auction_id     `auctionhouse.id` the sale came from (the row is gone by now)
@@ -25,6 +26,8 @@
 --   seller_guid    the listing's owner
 --   seller_is_bot  1 when the owner IS Auctionator.CharacterGuid, i.e. the sale gold was
 --                  swallowed by the mail script (gold sink), 0 for an explicit owner
+--   module_listing 1 = registry knew this auction (module-created), 0 = bot-owned but not
+--                  in the registry, NULL = row from before this column existed
 --   buyer_guid     the winner (the bidder the core settled with)
 --   price          what the winner paid, for the whole stack, in copper
 --   startbid       the listing's start bid / buyout / deposit at the time of the sale
@@ -46,7 +49,7 @@
 --
 
 SET @tableExists = (SELECT COUNT(*) FROM `INFORMATION_SCHEMA`.`TABLES` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = 'mod_auctionator_sale');
-SET @sql = IF(@tableExists = 0, 'CREATE TABLE `mod_auctionator_sale` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `auction_id` INT UNSIGNED NOT NULL, `item_entry` INT UNSIGNED NOT NULL, `item_count` INT UNSIGNED NOT NULL DEFAULT 1, `house_id` TINYINT UNSIGNED NOT NULL DEFAULT 7, `seller_guid` INT UNSIGNED NOT NULL, `seller_is_bot` TINYINT UNSIGNED NOT NULL DEFAULT 0, `buyer_guid` INT UNSIGNED NOT NULL, `price` INT UNSIGNED NOT NULL DEFAULT 0, `startbid` INT UNSIGNED NOT NULL DEFAULT 0, `buyout` INT UNSIGNED NOT NULL DEFAULT 0, `deposit` INT UNSIGNED NOT NULL DEFAULT 0, `cut` INT UNSIGNED NOT NULL DEFAULT 0, `is_buyout` TINYINT UNSIGNED NOT NULL DEFAULT 0, `sold_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`), KEY `idx_sold_at` (`sold_at`), KEY `idx_item` (`item_entry`), KEY `idx_buyer` (`buyer_guid`), KEY `idx_seller` (`seller_guid`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci', 'SELECT 1');
+SET @sql = IF(@tableExists = 0, 'CREATE TABLE `mod_auctionator_sale` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `auction_id` INT UNSIGNED NOT NULL, `item_entry` INT UNSIGNED NOT NULL, `item_count` INT UNSIGNED NOT NULL DEFAULT 1, `house_id` TINYINT UNSIGNED NOT NULL DEFAULT 7, `seller_guid` INT UNSIGNED NOT NULL, `seller_is_bot` TINYINT UNSIGNED NOT NULL DEFAULT 0, `module_listing` TINYINT UNSIGNED NULL DEFAULT NULL, `buyer_guid` INT UNSIGNED NOT NULL, `price` INT UNSIGNED NOT NULL DEFAULT 0, `startbid` INT UNSIGNED NOT NULL DEFAULT 0, `buyout` INT UNSIGNED NOT NULL DEFAULT 0, `deposit` INT UNSIGNED NOT NULL DEFAULT 0, `cut` INT UNSIGNED NOT NULL DEFAULT 0, `is_buyout` TINYINT UNSIGNED NOT NULL DEFAULT 0, `sold_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`), KEY `idx_sold_at` (`sold_at`), KEY `idx_item` (`item_entry`), KEY `idx_buyer` (`buyer_guid`), KEY `idx_seller` (`seller_guid`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci', 'SELECT 1');
 PREPARE stmt FROM @sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;

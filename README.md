@@ -628,6 +628,7 @@ a listing can sell (a buyout, and a winning bid when it expires):
 | `house_id` | `2` alliance, `6` horde, `7` neutral |
 | `seller_guid` | the listing's owner |
 | `seller_is_bot` | `1` when the owner is `Auctionator.CharacterGuid`, i.e. the sale gold left the economy; `0` for a listing with an explicit `owner=` |
+| `module_listing` | `1` = the auction was in `mod_auctionator_auction` (module-created); `0` = bot-owned but not registered; `NULL` = row from before this column existed |
 | `buyer_guid` | the winner the core settled with |
 | `price` | what the winner paid for the whole stack, in copper |
 | `startbid`, `buyout`, `deposit` | the listing's prices at the time of the sale |
@@ -637,9 +638,10 @@ a listing can sell (a buyout, and a winning bid when it expires):
 
 Notes:
 
-* **Player-to-player auctions are not recorded.** Only listings the module created
-  (`deposit = 0` - it never charges one, see the economy section) and listings owned by
-  the configured auctionator character are written.
+* **Player-to-player auctions are not recorded.** A sale is written when the auction id
+  is in `mod_auctionator_auction` (the module created it) or when the configured
+  auctionator character owns the listing. Do not use `deposit = 0` as a marker: with
+  `Rate.Auction.Deposit = 0` every player listing also has deposit 0.
 * **A listing that expires unsold is not recorded**: it is not a sale. The item is simply
   recycled with its mail.
 * The table is append-only; the module never updates or deletes rows. Prune it from your

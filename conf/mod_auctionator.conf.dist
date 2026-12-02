@@ -419,6 +419,13 @@ Auctionator.Bidder.UseScanPrices = 0
 # either. An imported market price is used exactly as imported, so market driven
 # pricing stays market driven.
 #
+# 0 is applied as configured: it does not mean "list for 1 copper". The listing still
+# bottoms out at SellPrice x Auctionator.Seller.MinPriceModifier (the vendor floor).
+#
+# There is no separate Artifact or Heirloom key: both qualities use the Legendary
+# multiplier. Raising Legendary therefore also raises artifact and heirloom fallback
+# prices.
+#
 # Set them all to 1.0 if you want the pure vendor price for items without market data.
 ########################################
 Auctionator.Multipliers.Seller.Poor = 1.0
@@ -437,8 +444,9 @@ Auctionator.Multipliers.Seller.Legendary = 15.0
 # They are applied as configured, including values below 1.0 (which make the bidder
 # pay *less* than the vendor/market reference) and 0.0 (which makes it buy nothing).
 # The only hard limit is that the resulting price is at least 1 copper.
-# The seller multipliers behave the same way, but they only scale the fallback price
-# of items that have no usable market data.
+# The seller multipliers behave the same way for values below 1.0, but a seller
+# multiplier of 0 bottoms out at the vendor floor (see above), not at 1 copper.
+# Artifact and heirloom also use the Legendary bidder multiplier.
 ########################################
 Auctionator.Multipliers.Bidder.Poor = 1.0
 Auctionator.Multipliers.Bidder.Normal = 1.0

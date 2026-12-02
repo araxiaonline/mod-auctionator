@@ -22,9 +22,12 @@
 --   item_entry   `item_template.entry`, for diagnostics
 --   created_at   server local time
 --
--- Rows are append-only and never deleted. An auction id is never reused within a realm
--- (GenerateAuctionID() is max+1), so a stale row is harmless and keeps already-recorded sales
--- attributable. Prune by age from your own cron if the size ever matters:
+-- Rows describe live auctions only. The core restarts its auction id counter at
+-- MAX(auctionhouse.id)+1 on every startup (ObjectMgr::SetHighestGuids), so a stale registry
+-- row would collide with the next listing and mis-attribute a player auction. The module
+-- therefore DELETEs a row when its auction is removed (Forget) and purges leftovers at
+-- startup (LoadRegistry). Do not "fix" those deletes. Prune by age from your own cron if
+-- the size ever matters:
 --   DELETE FROM mod_auctionator_auction WHERE created_at < NOW() - INTERVAL 180 DAY;
 --
 -- The second statement records the answer on the sale row itself, so nothing downstream has to
