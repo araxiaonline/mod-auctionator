@@ -51,9 +51,10 @@ AuctionatorSales::AuctionatorSales()
 bool AuctionatorSales::TableIsReady(std::string const& table, std::string const& updateFile)
 {
     //
-    // Probed once per process and cached per table: the answer cannot change while the
-    // worldserver is running (applying the SQL update is a restart anyway), and the hook that
-    // calls this runs on every single sale.
+    // Definitive answers are cached per table: schema does not change without a restart.
+    // A failed Query is not definitive (connection blip) - return false and leave the cache
+    // empty so the next sale probes again. Caching that as "missing" would drop the sale log
+    // for the rest of the process on a realm that already has the table.
     //
     static std::map<std::string, bool> cache;
 
@@ -85,14 +86,20 @@ bool AuctionatorSales::TableIsReady(std::string const& table, std::string const&
             "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{}' AND COLUMN_NAME = 'module_listing'",
             table);
 
-        if (!column || column->Fetch()[0].Get<uint64>() == 0)
+        if (!column)
+        {
+            logError("cannot inspect " + table + ".module_listing (is the characters database reachable?)");
+            return false;
+        }
+
+        if (column->Fetch()[0].Get<uint64>() == 0)
         {
             ready = false;
             logError(table + " is missing the module_listing column, so sales are NOT recorded. "
                 "Apply " + updateFile + " and "
                 + RegistryUpdateFile + " to the characters database.");
-            cache[table] = ready;
-            return ready;
+            cache[table] = false;
+            return false;
         }
     }
 
