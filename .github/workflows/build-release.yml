@@ -1,6 +1,10 @@
 # Builds this module against the core Araxia runs, and tags a release when a push to
 # main builds.
 #
+# This is the required compile check for pull requests: checkout the playerbots core,
+# build/link worldserver with this module, ccache-warmed. Prefer this over a second
+# full-core job on every PR.
+#
 # The core is araxiaonline/azerothcore-wotlk-mod-playerbots, checked out fresh at the
 # branch below on every run. It used to come from a prebuilt container image
 # (ac-wotlk-worldserver-devcontainer) whose core was never refreshed: once the module
