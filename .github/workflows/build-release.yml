@@ -105,9 +105,15 @@ jobs:
               run: |
                 set -euo pipefail
 
-                # Failed gh lookup fails the step instead of restarting at v0.1.0.
+                # Failed gh/jq lookup fails the step instead of restarting at v0.1.0.
                 if ! tags_json="$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName)"; then
                   echo "failed to list releases"
+                  exit 1
+                fi
+
+                # jq in a process substitution would not trip set -e; parse explicitly.
+                if ! jq -e 'type == "array"' <<<"$tags_json" >/dev/null; then
+                  echo "release list payload is not a JSON array: $tags_json"
                   exit 1
                 fi
 
@@ -115,8 +121,10 @@ jobs:
                 best_minor=-1
                 best_patch=-1
                 latest=""
+                release_count=0
 
                 while IFS= read -r tag; do
+                  release_count=$((release_count + 1))
                   [[ -n "$tag" ]] || continue
                   [[ "$tag" == v* ]] || continue
                   version="${tag#v}"
@@ -137,6 +145,10 @@ jobs:
                 done < <(jq -r '.[].tagName // empty' <<<"$tags_json")
 
                 if [[ -z "$latest" ]]; then
+                  if (( release_count > 0 )); then
+                    echo "found $release_count release(s) but none are version-shaped (vMAJOR.MINOR[.PATCH]); refusing to start at v0.1.0"
+                    exit 1
+                  fi
                   next="v0.1.0"
                 else
                   next="v${best_major}.$(( best_minor + 1 )).0"
