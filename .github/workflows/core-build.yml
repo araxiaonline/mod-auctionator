@@ -10,12 +10,15 @@
 # supported: no forks, no patches, no other branch.
 name: core-build
 
+# Intentionally not on pull_request: a full upstream core build is ~30m+ and
+# duplicates the playerbots build-release signal Araxia needs on every PR.
+# Run on main after merge, or manually via workflow_dispatch.
 on:
   push:
     branches:
       - 'main'
       - 'master'
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   build:
